@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Location Tracker</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      color: #333;
+    }
+
+    .container {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 900px;
+      width: 100%;
+      overflow: hidden;
+      animation: slideIn 0.5s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      font-size: 1.1rem;
+      opacity: 0.9;
+    }
+
+    .content {
+      padding: 30px;
+    }
+
+    .permission-section {
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .permission-icon {
+      font-size: 4rem;
+      margin-bottom: 20px;
+    }
+
+    .permission-section h2 {
+      font-size: 1.8rem;
+      margin-bottom: 15px;
+      color: #333;
+    }
+
+    .permission-section p {
+      font-size: 1.1rem;
+      color: #666;
+      margin-bottom: 30px;
+      line-height: 1.6;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 15px 40px;
+      font-size: 1.1rem;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      font-weight: 600;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .status {
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      font-weight: 500;
+      text-align: center;
+    }
+
+    .status.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+
+    .status.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+
+    .status.warning {
+      background: #fff3cd;
+      color: #856404;
+      border: 1px solid #ffeaa7;
+    }
+
+    .location-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+
+    .info-card {
+      background: #f8f9fa;
+      padding: 20px;
+      border-radius: 10px;
+      border-left: 4px solid #667eea;
+    }
+
+    .info-card h3 {
+      font-size: 0.9rem;
+      color: #666;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .info-card p {
+      font-size: 1.3rem;
+      color: #333;
+      font-weight: 600;
+    }
+
+    #map {
+      height: 400px;
+      border-radius: 10px;
+      margin-top: 20px;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    }
+
+    .tracking-controls {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary {
+      background: #6c757d;
+    }
+
+    .btn-secondary:hover {
+      box-shadow: 0 10px 25px rgba(108, 117, 125, 0.4);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 2rem;
+      }
+
+      .header p {
+        font-size: 1rem;
+      }
+
+      .content {
+        padding: 20px;
+      }
+
+      .location-info {
+        grid-template-columns: 1fr;
+      }
+
+      #map {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📍 Location Tracker</h1>
+      <p>Track your real-time location with permission</p>
+    </div>
+
+    <div class="content">
+      <!-- Permission Request Section -->
+      <div id="permissionSection" class="permission-section">
+        <div class="permission-icon">🗺️</div>
+        <h2>Enable Location Tracking</h2>
+        <p>This application needs your permission to access your location. Your location data will only be used to display your current position on the map and will not be stored or shared.</p>
+        <button id="requestPermissionBtn" class="btn">Enable Location Access</button>
+      </div>
+
+      <!-- Tracking Section -->
+      <div id="trackingSection" class="hidden">
+        <div id="statusMessage" class="status hidden"></div>
+
+        <div class="location-info">
+          <div class="info-card">
+            <h3>Latitude</h3>
+            <p id="latitude">--</p>
+          </div>
+          <div class="info-card">
+            <h3>Longitude</h3>
+            <p id="longitude">--</p>
+          </div>
+          <div class="info-card">
+            <h3>Accuracy</h3>
+            <p id="accuracy">--</p>
+          </div>
+          <div class="info-card">
+            <h3>Last Updated</h3>
+            <p id="timestamp">--</p>
+          </div>
+        </div>
+
+        <div id="map"></div>
+
+        <div class="tracking-controls">
+          <button id="refreshBtn" class="btn">🔄 Refresh Location</button>
+          <button id="stopTrackingBtn" class="btn btn-secondary">⏹️ Stop Tracking</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let map = null;
+    let marker = null;
+    let watchId = null;
+    let isTracking = false;
+
+    const permissionSection = document.getElementById('permissionSection');
+    const trackingSection = document.getElementById('trackingSection');
+    const statusMessage = document.getElementById('statusMessage');
+    const requestPermissionBtn = document.getElementById('requestPermissionBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const stopTrackingBtn = document.getElementById('stopTrackingBtn');
+
+    // Check if geolocation is supported
+    if (!navigator.geolocation) {
+      showStatus('Geolocation is not supported by your browser', 'error');
+      requestPermissionBtn.disabled = true;
+    }
+
+    // Request permission and start tracking
+    requestPermissionBtn.addEventListener('click', () => {
+      requestPermissionBtn.disabled = true;
+      requestPermissionBtn.textContent = 'Requesting Permission...';
+      startTracking();
+    });
+
+    // Refresh location
+    refreshBtn.addEventListener('click', () => {
+      getCurrentLocation();
+    });
+
+    // Stop tracking
+    stopTrackingBtn.addEventListener('click', () => {
+      stopTracking();
+      permissionSection.classList.remove('hidden');
+      trackingSection.classList.add('hidden');
+      requestPermissionBtn.disabled = false;
+      requestPermissionBtn.textContent = 'Enable Location Access';
+    });
+
+    function startTracking() {
+      // Request current position first
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          // Permission granted
+          permissionSection.classList.add('hidden');
+          trackingSection.classList.remove('hidden');
+          showStatus('Location tracking enabled successfully!', 'success');
+          
+          updateLocation(position);
+          initMap(position.coords.latitude, position.coords.longitude);
+          
+          // Start watching position
+          watchId = navigator.geolocation.watchPosition(
+            updateLocation,
+            handleError,
+            {
+              enableHighAccuracy: true,
+              timeout: 5000,
+              maximumAge: 0
+            }
+          );
+          isTracking = true;
+        },
+        (error) => {
+          // Permission denied or error
+          handleError(error);
+          requestPermissionBtn.disabled = false;
+          requestPermissionBtn.textContent = 'Enable Location Access';
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 0
+        }
+      );
+    }
+
+    function getCurrentLocation() {
+      showStatus('Updating location...', 'warning');
+      navigator.geolocation.getCurrentPosition(
+        updateLocation,
+        handleError,
+        {
+          enableHighAccuracy: true,
+          timeout: 5000,
+          maximumAge: 0
+        }
+      );
+    }
+
+    function updateLocation(position) {
+      const { latitude, longitude, accuracy } = position.coords;
+      const timestamp = new Date(position.timestamp);
+
+      // Update UI
+      document.getElementById('latitude').textContent = latitude.toFixed(6);
+      document.getElementById('longitude').textContent = longitude.toFixed(6);
+      document.getElementById('accuracy').textContent = `±${accuracy.toFixed(0)}m`;
+      document.getElementById('timestamp').textContent = timestamp.toLocaleTimeString();
+
+      // Update map
+      if (map) {
+        if (marker) {
+          marker.setLatLng([latitude, longitude]);
+        } else {
+          marker = L.marker([latitude, longitude]).addTo(map);
+          marker.bindPopup(`<b>Your Location</b><br>Lat: ${latitude.toFixed(6)}<br>Lng: ${longitude.toFixed(6)}`).openPopup();
+        }
+        map.setView([latitude, longitude], 15);
+      }
+
+      showStatus('Location updated successfully!', 'success');
+      setTimeout(() => {
+        statusMessage.classList.add('hidden');
+      }, 3000);
+    }
+
+    function initMap(lat, lng) {
+      if (!map) {
+        map = L.map('map').setView([lat, lng], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OpenStreetMap contributors',
+          maxZoom: 19
+        }).addTo(map);
+      }
+    }
+
+    function handleError(error) {
+      let message = '';
+      switch(error.code) {
+        case error.PERMISSION_DENIED:
+          message = 'Location permission denied. Please enable location access in your browser settings.';
+          break;
+        case error.POSITION_UNAVAILABLE:
+          message = 'Location information is unavailable. Please check your device settings.';
+          break;
+        case error.TIMEOUT:
+          message = 'Location request timed out. Please try again.';
+          break;
+        default:
+          message = 'An unknown error occurred while getting your location.';
+      }
+      showStatus(message, 'error');
+    }
+
+    function stopTracking() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        isTracking = false;
+      }
+      if (map) {
+        map.remove();
+        map = null;
+        marker = null;
+      }
+    }
+
+    function showStatus(message, type) {
+      statusMessage.textContent = message;
+      statusMessage.className = `status ${type}`;
+      statusMessage.classList.remove('hidden');
+    }
+
+    // Check permission status on load (if supported)
+    if (navigator.permissions) {
+      navigator.permissions.query({ name: 'geolocation' }).then((result) => {
+        if (result.state === 'granted') {
+          // Auto-start if already granted
+          console.log('Location permission already granted');
+        } else if (result.state === 'denied') {
+          showStatus('Location permission was previously denied. Please enable it in your browser settings.', 'error');
+        }
+      }).catch((error) => {
+        console.log('Permission query not supported:', error);
+      });
+    }
+  </script>
+</body>
+</html>
